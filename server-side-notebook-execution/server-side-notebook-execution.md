@@ -3,6 +3,12 @@ title: Standardizing the Server-Side Notebook Execution API
 authors:
   - name: David Brochart
     github: davidbrochart
+  - name: Zach Sailer
+    github: zsailer
+  - name: Michał Krassowski
+    github: krassowski
+  - name: Jarrod Millman
+    github: jarrodmillman
 issue-number: 157
 pr-number: 158
 date-started: 2026-11-17
@@ -12,7 +18,7 @@ date-started: 2026-11-17
 
 ## Summary
 
-This JEP proposes a common HTTP API for executing notebook cells on a Jupyter server. A client identifies a notebook, a kernel, and the cells to execute. The server validates and queues the cells, sends execution requests to the kernel using the existing Jupyter messaging protocol, and writes the results to the shared notebook document. Clients observe those results through the existing collaboration synchronization mechanism.
+This JEP proposes a common HTTP API for running notebook cells on a Jupyter server. A client names a notebook, a kernel, and the cells to run. The server queues the cells, sends them to the kernel, and writes the results into the shared notebook document. Clients see the results through document synchronization, the same way they see any other edit.
 
 ## Motivation
 
@@ -54,7 +60,7 @@ POST /api/kernels/{kernel_id}/execute
 ```
 
 - `document_id` identifies the notebook document.
-- `cells` lists the cells in the order they should be enqueued. Each entry identifies a cell and includes its required `source_hash`. Compute the hash using MurmurHash2 with seed 0 over the UTF-8 encoding of the cell source and send it as a decimal string. The example uses illustrative hashes.
+- `cells` lists the cells in the order they should be enqueued. Each entry identifies a code cell and includes its required `source_hash`. Cells that do not exist, or that are not code cells, make the request invalid. Compute the hash using MurmurHash2 with seed 0 over the UTF-8 encoding of the cell source and send it as a decimal string. The example uses illustrative hashes.
 - `sequence` is optional. It is a non-negative integer that starts at `0` and increases by one for each sequenced request. When present, it requires `client_id`. Each sequence is scoped to the document, kernel, and client.
 - `request_id` is an optional opaque identifier for logging and tracing.
 
@@ -107,6 +113,7 @@ Keeping execution orchestration entirely in the frontend preserves the existing 
 ## Unresolved questions
 
 - How should the server route kernel stdin requests (`input_request`) to a frontend and relay its `input_reply`? What should happen if no frontend is connected or several collaborators can reply?
+- What state should a queued cell end in when it cannot run, for example because the kernel disconnects or does not become ready, and should the client be told why?
 - How should the server apply updates to existing outputs in the shared notebook, such as `update_display_data` messages targeting a `display_id`?
 
 ## Future possibilities
